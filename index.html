@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QUEM SOU EU</title>
+  <style>
+    * { box-sizing: border-box; font-family: Arial, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #121212;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+    h1 {
+      font-size: 1.8rem;
+      margin-bottom: 10px;
+      color: #ff4757;
+      letter-spacing: 1px;
+    }
+    .card {
+      background: #1e1e1e;
+      border-radius: 14px;
+      padding: 16px;
+      width: 100%;
+      max-width: 420px;
+      text-align: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    }
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 10px 0;
+    }
+    #preview {
+      width: 100%;
+      max-height: 280px;
+      object-fit: contain;
+      border-radius: 10px;
+      margin: 12px 0;
+      display: none;
+      background: #000;
+    }
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      margin: 8px 0;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .actions .btn { margin: 0; }
+    .btn-primary { background: #ff4757; color: #fff; }
+    .btn-secondary { background: #2f3542; color: #fff; }
+    .btn-camera { background: #3742fa; color: #fff; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    input[type="file"] { display: none; }
+    #resultado {
+      margin-top: 15px;
+      text-align: left;
+      background: #2b2b2b;
+      padding: 12px;
+      border-radius: 10px;
+      display: none;
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+    .loading { color: #ffa502; margin-top: 10px; display: none; }
+  </style>
+</head>
+<body>
+
+  <h1>QUEM SOU EU</h1>
+
+  <div class="card">
+    <p>Tire uma foto ou escolha uma imagem da galeria:</p>
+
+    <div class="actions">
+      <label for="cameraInput" class="btn btn-camera">📷 Tirar Foto</label>
+      <label for="galleryInput" class="btn btn-secondary">🖼️ Abrir Galeria</label>
+    </div>
+
+    <input type="file" id="cameraInput" accept="image/*" capture="environment" />
+    <input type="file" id="galleryInput" accept="image/*" />
+
+    <img id="preview" alt="Prévia da imagem" />
+
+    <button id="btnBuscar" class="btn btn-primary" disabled>Descobrir Personagem / Anime</button>
+
+    <div class="loading" id="loading">Analisando imagem...</div>
+    <div id="resultado"></div>
+  </div>
+
+  <script>
+    const cameraInput = document.getElementById('cameraInput');
+    const galleryInput = document.getElementById('galleryInput');
+    const preview = document.getElementById('preview');
+    const btnBuscar = document.getElementById('btnBuscar');
+    const loading = document.getElementById('loading');
+    const resultado = document.getElementById('resultado');
+
+    let imagemSelecionada = null;
+
+    function selecionarImagem(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      imagemSelecionada = file;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        preview.src = reader.result;
+        preview.style.display = 'block';
+        btnBuscar.disabled = false;
+        resultado.style.display = 'none';
+      };
+      reader.readAsDataURL(file);
+
+      // Permite selecionar o mesmo arquivo novamente se necessário
+      e.target.value = '';
+    }
+
+    cameraInput.addEventListener('change', selecionarImagem);
+    galleryInput.addEventListener('change', selecionarImagem);
+
+    btnBuscar.addEventListener('click', async () => {
+      if (!imagemSelecionada) return;
+
+      loading.style.display = 'block';
+      resultado.style.display = 'none';
+      btnBuscar.disabled = true;
+
+      try {
+        const formData = new FormData();
+        formData.append('image', imagemSelecionada);
+
+        const resp = await fetch('https://api.trace.moe/search', {
+          method: 'POST',
+          body: formData
+        });
+
+        const data = await resp.json();
+
+        if (data.result && data.result.length > 0) {
+          const top = data.result[0];
+          const precisao = (top.similarity * 100).toFixed(1);
+          resultado.innerHTML = `
+            <strong>Anime encontrado:</strong> ${top.filename}<br>
+            <strong>Episódio:</strong> ${top.episode ?? 'N/A'}<br>
+            <strong>Precisão:</strong> ${precisao}%
+          `;
+        } else {
+          resultado.innerHTML = 'Não foi possível identificar a imagem.';
+        }
+        resultado.style.display = 'block';
+      } catch (err) {
+        resultado.innerHTML = 'Erro ao conectar à API. Verifique sua internet.';
+        resultado.style.display = 'block';
+      } finally {
+        loading.style.display = 'none';
+        btnBuscar.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
